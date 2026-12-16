@@ -7,14 +7,14 @@ Graduation project at the German Jordanian University (GJU), built in a team of 
 ## What it does
 
 - Watches a scene with a camera and reads live data from an **MQ-2 gas sensor** and a **DHT22 temperature/humidity sensor**
-- Fuses both inputs with two AI models running on the device
-- Shows the result on a **web dashboard** with a 5-level risk scale: `SAFE → LOW → MEDIUM → HIGH → FIRE`
+- Runs two AI models on the device: one for the camera image, one for the recent sensor readings
+- Combines both results and shows the live decision (`FIRE` / `SAFE`) and score on the camera image
 
 ## Hardware
 
 | Component | Role |
 |---|---|
-| NVIDIA Jetson Orin Nano (JetPack 6.2.1, Linux) | Runs the models, the pipeline and the dashboard |
+| NVIDIA Jetson Orin Nano (JetPack 6.2.1, Linux) | Runs both models and the live detection loop |
 | ESP32-C6 | Sensor node: reads the gas and temperature/humidity sensors |
 | MQ-2 | Gas / smoke sensor |
 | DHT22 | Temperature and humidity sensor |
@@ -24,20 +24,19 @@ Graduation project at the German Jordanian University (GJU), built in a team of 
 
 ```mermaid
 flowchart LR
-    CAM[Camera] --> T1[Capture thread]
-    S[MQ-2 + DHT22] --> ESP[ESP32-C6] --> T2[Sensor thread]
-    T1 --> T3[Inference thread]
-    T2 --> T3
-    T3 --> V[Vision model<br/>MobileNetV3-Small]
-    T3 --> A[Sensor model<br/>causal multi-head attention]
-    V --> R[Risk level<br/>SAFE … FIRE]
-    A --> R
-    R --> D[Flask dashboard]
+    CAM[Camera] --> V[Vision model<br/>MobileNetV3-Small]
+    S[MQ-2 + DHT22] --> ESP[ESP32-C6] -->|serial| W[Last 30 readings]
+    W --> A[Sensor model<br/>causal multi-head attention]
+    V --> F[Late fusion<br/>65% vision · 35% sensors]
+    A --> F
+    F --> P[Alarm only after<br/>5 high frames in a row]
+    P --> O[FIRE / SAFE<br/>on the live image]
 ```
 
 - **Vision branch:** MobileNetV3-Small, chosen because it is small enough to run in real time on the Jetson
 - **Sensor branch:** causal multi-head attention model over the recent sensor time series
-- **Pipeline:** three threads (capture, sensor, inference) so that slow inference never blocks data collection
+- **Fusion:** a weighted average of both probabilities, compared against a threshold of 0.7
+- **False-alarm protection:** the alarm only fires after 5 consecutive high scores, so one noisy reading cannot trigger it
 
 ## Problems I solved
 
@@ -95,7 +94,7 @@ python main.py
 
 ## Tech stack
 
-Python · PyTorch 2.8 · TorchVision 0.23 · NumPy 1.26 · Flask · Linux (JetPack / L4T) · ESP32
+Python · PyTorch 2.8 · TorchVision 0.23 · NumPy 1.26 · OpenCV · pySerial · Linux (JetPack / L4T) · ESP32
 
 ## What I learned
 
