@@ -4,10 +4,6 @@ A fully local fire detection system that combines a **camera** with **gas and te
 
 Graduation project at the German Jordanian University (GJU), built in a team of two · **Grade: 97/100**
 
-<!-- Add a photo or GIF of the running system here, e.g.:
-![System running](docs/demo.gif)
--->
-
 ## What it does
 
 - Watches a scene with a camera and reads live data from an **MQ-2 gas sensor** and a **DHT22 temperature/humidity sensor**
