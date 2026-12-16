@@ -48,7 +48,50 @@ The sensor model was first trained on a public Kaggle dataset with MQ-2 values a
 The vision model gave false alarms on skin-coloured objects such as a palm. I recorded **256 hard-negative webcam images** (things that look like fire but are not) and retrained it, which removed the false positives while keeping recall high.
 
 **3. Honest evaluation.**
-I wrote comparison scripts that test the models against simple threshold rules. On our small dataset, the simple rules were sometimes just as accurate — so the value of the attention model is in its interpretability (attention heatmaps show which moments drove a decision) and in generalising over time, not in a headline accuracy number.
+I wrote a comparison script that trains the attention model, an LSTM and a simple threshold rule on the same split. On our small sensor dataset, the threshold rule actually scored highest (F1 0.85 vs 0.76) — so the value of the attention model is in its interpretability (attention heatmaps show which moments drove a decision) and in generalising over time, not in a headline accuracy number.
+
+## Results
+
+**Vision branch (test set):** accuracy 0.972 · precision 0.983 · recall 0.987 · F1 0.985
+
+**Sensor branch:** attention model vs LSTM vs threshold rule on the same test split
+
+![Model comparison](docs/metrics_comparison.png)
+
+**Attention heatmap:** which past timesteps the sensor model focused on for a fire window
+
+<img src="docs/attention_heatmap.png" width="420" alt="Attention heatmap">
+
+## Project structure
+
+```
+main.py                 # live loop: camera + sensors -> both models -> fused decision
+camera/webcam.py        # camera capture
+sensors/sensor_reader.py# reads temperature, humidity, MQ-2 from the ESP32 over serial
+models/                 # MobileNetV3 vision model, attention model for sensor data
+fusion/late_fusion.py   # weighted fusion of the two probabilities
+training/               # dataset preparation, vision and sensor training
+record_sessions.py      # record labelled real-world sensor sessions
+add_negatives.py        # add hard-negative images to the dataset
+compare_models.py       # attention vs LSTM vs threshold comparison
+utils/config.py         # ports, window size, thresholds, fusion weights
+```
+
+## How to run
+
+```bash
+pip install -r requirements.txt
+
+# 1. Train the vision model (expects dataset/train|val|test/fire|no_fire)
+python -m training.train_visual --data dataset
+
+# 2. Record your own sensor sessions, then train the sensor model
+python record_sessions.py
+python -m training.train_sensor --csv sensor_data_mine.csv
+
+# 3. Run live detection (set SERIAL_PORT in utils/config.py first)
+python main.py
+```
 
 ## Tech stack
 
